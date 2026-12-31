@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zooma ut</title>
+<meta name="description" content="Ett bildquiz på svenska för två lag och en programledare, gjort för att visas på en stor skärm. Man lägger in egna bilder eller filmklipp, väljer var kameran börjar, och spelet zoomar långsamt ut medan poängen sjunker från 10 till 2. Stram svart tv-grafik med bilden kant i kant, serifftypografi och en orange accent. Sällskapsspel, nyårsquiz, gissa bilden, zoomquiz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&display=swap">
+<style>
+/* Stramt och svart, som tv-grafik. En enda accentfärg. */
+:root{--bg:#0b0b0b;--panel:#151515;--line:#2a2a2a;--ink:#f3efe6;--dim:#8f8b84;--hot:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:400 16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,.big{font-family:"Instrument Serif",Georgia,serif;font-weight:400;line-height:1;margin:0}
+.num{font-family:"Inter Tight",system-ui,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+p{margin:0}
+button,input,select{font:500 16px "Inter Tight",system-ui,sans-serif;min-height:44px;border-radius:4px;border:0}
+button{background:var(--ink);color:var(--bg);padding:0 18px;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+button.alt:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--dim)}
+button:disabled{opacity:.3;cursor:default}
+input:not([type=range]),select{background:var(--panel);color:var(--ink);padding:0 12px;width:100%;box-shadow:inset 0 0 0 1px var(--line)}
+input:not([type=range]):focus{box-shadow:inset 0 0 0 1px var(--ink);outline:0}
+input:not([type=range])::placeholder{color:#5c5954}
+input[type=range]{width:100%;accent-color:var(--ink);min-height:32px}
+label{display:grid;gap:6px;font-size:14px;color:var(--dim)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#setup{max-width:1100px;margin:auto;padding:clamp(28px,6vw,72px) max(4vw,16px) 140px;display:grid;gap:clamp(28px,4vw,48px)}
+#setup h1{font-size:clamp(56px,10vw,120px);letter-spacing:-.02em}
+#setup h1 em{color:var(--hot)}
+#head p{color:var(--dim);max-width:52ch;margin-top:14px;font-size:17px}
+#drop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-top:-12px;outline:1px dashed transparent;outline-offset:12px}
+#drop.over{outline-color:var(--hot)}
+#drop h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+#drop p{color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#msg{color:var(--hot);margin-top:8px}#msg:empty{display:none}
+#opts{position:sticky;bottom:0;z-index:5;order:9;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;background:var(--bg);border-top:1px solid var(--line);padding:16px 0 20px}
+#start{background:var(--hot);color:#0b0b0b;font-weight:600}
+#head{display:flex;justify-content:space-between;align-items:start;gap:16px}
+#phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ph{display:flex;gap:16px;align-items:center;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.qr{width:112px;height:112px;flex:none;background:var(--ink);padding:6px}.qr img,.qr canvas{width:100%!important;height:100%!important;display:block}
+.ph b{display:block;font:400 26px/1.1 "Instrument Serif",Georgia,serif}
+.ph small{display:block;color:var(--dim);font-size:14px;margin:2px 0 10px}.ph.on small{color:var(--hot)}
+.ph button{min-height:36px;font-size:14px;padding:0 12px}
+#list{display:grid;counter-reset:n;border-top:1px solid var(--line)}
+#list:empty{border:0}
+.card{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding:24px 0;border-bottom:1px solid var(--line);align-items:start}
+.card::before{counter-increment:n;content:counter(n);font:400 34px/1 "Instrument Serif",Georgia,serif;color:var(--dim)}
+.card.need::before{color:var(--hot)}
+.card figure{margin:0;display:grid;gap:8px;font-size:13px;color:var(--dim)}
+.pick{position:relative;cursor:crosshair;justify-self:start;line-height:0;overflow:hidden;touch-action:manipulation}
+.pick img,.pick video{max-width:100%;max-height:240px;display:block}
+.pick i{position:absolute;border:2px solid var(--hot);box-shadow:0 0 0 2000px #0b0b0b8c;pointer-events:none}
+.card canvas{width:100%;aspect-ratio:16/9;background:#000}
+.f{display:grid;gap:14px}
+.qs{display:flex;flex-wrap:wrap;gap:6px}.qs button{min-height:32px;padding:0 10px;font-size:13px;color:var(--dim)}
+.f .row button{min-height:38px;padding:0 12px;font-size:14px}
+@media(max-width:860px){.card{grid-template-columns:2em minmax(0,1fr) minmax(0,1fr)}.f{grid-column:2/-1}}
+@media(max-width:520px){.card{grid-template-columns:minmax(0,1fr)}.f{grid-column:auto}}
+</style>
+<main id="setup">
+<header id="head"><h1>Zooma <em>ut</em></h1></header>
+<div id="drop"><div class="row"><button id="pickb">Lägg till bilder</button><button id="demo" class="alt">Exempelbild</button><input id="file" type="file" accept="image/*,video/*" multiple hidden></div><p id="msg" role="status"></p></div>
+<div id="opts"><label for="n0">Lag 1<input id="n0" maxlength="22"></label><label for="n1">Lag 2<input id="n1" maxlength="22"></label>
+<label for="dur">Tid per bild<select id="dur"><option value="30">30 sekunder</option><option value="45">45 sekunder</option><option value="60">60 sekunder</option><option value="90">90 sekunder</option></select></label>
+<button id="start" disabled>Starta spelet</button></div>
+<section id="phones"><div class="ph" id="ph0"><div class="qr"></div><div><b class="pn">Lag 1</b><small class="pc">Inte ansluten</small><button class="alt cp" type="button">Kopiera länk</button></div></div><div class="ph" id="ph1"><div class="qr"></div><div><b class="pn">Lag 2</b><small class="pc">Inte ansluten</small><button class="alt cp" type="button">Kopiera länk</button></div></div></section>
+<div id="list"></div>
+</main>
+<style>
+#play{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg)}
+#stage{position:relative;overflow:hidden;background:#000;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#view{position:relative;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+#hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2vw,28px) clamp(16px,2.4vw,36px) clamp(40px,6vh,72px);background:linear-gradient(#000a,transparent);pointer-events:none;z-index:2;font-size:clamp(15px,1.5vw,22px)}
+#num{color:var(--ink)}
+#lad{display:flex;gap:clamp(14px,1.6vw,26px)}
+#lad span{color:#ffffff55;font-variant-numeric:tabular-nums;transition:color .4s}
+#lad .on{color:var(--ink);text-decoration:underline 2px var(--hot);text-underline-offset:8px}
+#lad .gone{color:#ffffff26}
+#bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff1f;z-index:2}
+#bar i{position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+#pz{position:absolute;left:clamp(16px,2.4vw,36px);bottom:clamp(20px,3vh,36px);z-index:2;background:#000;padding:8px 16px;font-size:clamp(15px,1.5vw,22px);display:none}
+#stage[data-ph=pause] #pz{display:block}
+#stage:not([data-ph=run]):not([data-ph=pause]):not([data-ph=answer]) :is(#lad,#bar){display:none}
+#stopb{position:absolute;left:clamp(16px,2.4vw,36px);bottom:clamp(20px,3vh,36px);z-index:3;background:#000;padding:clamp(14px,2vh,22px) clamp(20px,2.4vw,32px);animation:in .35s ease-out}
+#stopb b{display:block;font:400 clamp(36px,5.5vw,80px)/1 "Instrument Serif",Georgia,serif}
+#stopb span{color:var(--hot);font-size:clamp(16px,1.6vw,22px)}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+#cap{padding:clamp(16px,2.6vh,30px) clamp(16px,2.4vw,36px);background:var(--bg);display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 24px;animation:in .5s ease-out}
+#cap h2{font-size:clamp(40px,5.5vw,88px);font-style:italic;overflow-wrap:anywhere}
+#cap p{font-size:clamp(16px,1.6vw,22px);color:var(--dim)}#cap p:empty{display:none}
+#over{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;text-align:center;gap:18px;padding:24px;background:var(--bg)}
+#over h1{font-size:clamp(96px,22vw,320px);letter-spacing:-.02em;overflow-wrap:anywhere;animation:in .6s ease-out}
+#stage[data-ph=end] #over h1{font-size:clamp(56px,9vw,140px)}
+#over p{font-size:clamp(17px,1.8vw,24px);max-width:44ch;color:var(--dim)}
+#fin{display:flex;gap:clamp(32px,6vw,96px);margin-top:12px}#fin:empty{display:none}
+#fin b{display:block;font-size:clamp(56px,8vw,120px);line-height:1}
+#fin span{color:var(--dim)}
+#fin .w b{color:var(--hot)}
+#desk{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;border-top:1px solid var(--line)}
+#pts{font-size:clamp(56px,10vh,112px);color:var(--ink);min-width:2.2em;display:grid;place-items:center;padding:0 clamp(12px,2vw,32px);border-inline:1px solid var(--line)}
+#pts{position:relative}#pts::after{content:"på bilden";position:absolute;left:0;right:0;bottom:8px;text-align:center;font:400 13px/1 "Inter Tight",sans-serif;letter-spacing:0;color:var(--dim)}#stage[data-ph=end]~#desk #pts::after,#play:has(#stage[data-ph=end]) #pts::after{content:none}
+.team{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:clamp(72px,11vh,112px);background:transparent;color:var(--ink);text-align:left;padding:0 clamp(16px,2.4vw,36px);border-radius:0;transition:background .3s,color .3s,opacity .3s}
+#t1{flex-direction:row-reverse;text-align:right}
+.team span{overflow-wrap:anywhere;font-size:clamp(18px,1.9vw,28px);font-weight:500;line-height:1.15}
+.team small:empty{display:none}.team small{display:block;font-size:14px;font-weight:400;color:var(--dim)}
+.team .big{font:500 clamp(40px,5.5vw,72px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.team:hover{background:var(--panel)}
+.team.hot{background:var(--hot);color:#0b0b0b}.team.hot small{color:#0b0b0bb0}
+.team.out{opacity:.3}
+.team.ok{background:var(--ink);color:#0b0b0b}.team.ok small{color:#0b0b0bb0}
+#ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:6px 12px 8px;border-top:1px solid var(--line);opacity:.4;transition:opacity .4s}
+#ctl:hover,#ctl:focus-within{opacity:1}
+#ctl button{min-height:36px;font-size:14px;padding:0 14px}
+#ctl p{display:none}
+body.idle #ctl:not(:hover):not(:focus-within){opacity:0}
+body.idle #play{cursor:none}
+</style>
+<main id="play" hidden>
+<section id="stage"><div id="view"><canvas id="cv"></canvas><div id="hud"><div id="num"></div><div id="lad"><span>10</span><span>8</span><span>6</span><span>4</span><span>2</span></div></div><div id="pz">Paus</div><div id="stopb" hidden><b id="sbn"></b><span id="sbp"></span></div><div id="bar"><i id="bari"></i></div></div><div id="cap" hidden><h2 id="ct"></h2><p id="cp"></p></div><div id="over"><h1 id="ot"></h1><p id="op"></p><div id="fin"></div></div><canvas id="conf"></canvas></section>
+<section id="desk"><button id="t0" class="team"></button><div id="pts" class="num">10</div><button id="t1" class="team"></button>
+<div id="ctl"><button id="go"></button><button id="bad" class="alt">Fel</button><button id="rev" class="alt">Avslöja</button><button id="undo" class="alt">Ångra</button><button id="full" class="alt">Helskärm</button><button id="quit" class="alt">Till bilderna</button><p id="help"></p></div></section>
+</main>
+<style>
+#buzz{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;padding:max(24px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));background:var(--bg);text-align:center;transition:background .25s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#bzn{font-size:clamp(40px,11vw,72px)}
+#bzb{align-self:center;width:min(78vw,62vh);aspect-ratio:1;border-radius:50%;background:var(--hot);color:#0b0b0b;font:400 clamp(48px,15vw,96px)/1 "Instrument Serif",Georgia,serif;box-shadow:0 0 0 10px #ff5a3626,0 24px 60px #ff5a3640;transition:transform .08s,background .25s,box-shadow .25s;-webkit-tap-highlight-color:transparent}
+#bzb:active:not(:disabled){transform:scale(.94)}
+#bzb:disabled{background:var(--panel);color:#4a4742;box-shadow:inset 0 0 0 1px var(--line);opacity:1}
+#bzs{font-size:clamp(18px,5vw,24px);color:var(--dim);min-height:1.5em}
+#buzz.me{background:var(--hot)}#buzz.me #bzs,#buzz.me #bzn{color:#0b0b0b}#buzz.me #bzb{background:#0b0b0b;color:var(--hot);box-shadow:none}
+</style>
+<main id="buzz" hidden><h1 id="bzn"></h1><button id="bzb" disabled>Stopp</button><p id="bzs" role="status"></p></main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),put=(i,t)=>{$(i).textContent=t},clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const anim=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
+const MON=['Januari','Februari','Mars','April','Maj','Juni','Juli','Augusti','September','Oktober','November','December'];
+// ---- lagring: bilder i IndexedDB, spelläge i localStorage ----
+const KEY='zooma-ut-1';
+const db=new Promise(r=>{try{const q=indexedDB.open(KEY,1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const dbDo=async(m,f)=>{const d=await db;if(!d)return null;return new Promise(r=>{try{const t=d.transaction('p',m),q=f(t.objectStore('p'));t.oncomplete=()=>r(q.result??true);t.onerror=t.onabort=()=>r(null)}catch(e){r(null)}})};
+let pics=[],warned=0;
+const strip=p=>({id:p.id,video:p.video,answer:p.answer,month:p.month,bq:p.bq,ba:p.ba,fx:p.fx,fy:p.fy,z:p.z});
+const saveMeta=()=>dbDo('readwrite',s=>s.put(pics.map(strip),'meta'));
+let S;const fresh=()=>({ph:'setup',r:0,t:0,who:-1,out:[0,0],score:[0,0],bon:[0,0],names:S?.names||['Lag 1','Lag 2'],dur:S?.dur||60});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// ---- media ----
+const media=p=>p.m??=new Promise((ok,no)=>{p.url??=URL.createObjectURL(p.blob);
+ if(p.video){const v=el('video',{muted:true,loop:true,playsInline:true,preload:'auto'});v.onloadeddata=()=>ok({e:v,W:v.videoWidth,H:v.videoHeight});v.onerror=no;v.src=p.url;v.load()}
+ else{const i=new Image();i.onload=()=>ok({e:i,W:i.naturalWidth,H:i.naturalHeight});i.onerror=no;i.src=p.url}});
+// kameran: utsnitt av bilden vid zoom s, där s=z är start och s=1 visar allt
+function view(p,m,A,s){const V=Math.max(m.W,m.H*A),fw=V/p.z,fh=fw/A;
+ const cx=clamp(p.fx*m.W,Math.min(fw/2,m.W/2),Math.max(m.W-fw/2,m.W/2)),cy=clamp(p.fy*m.H,Math.min(fh/2,m.H/2),Math.max(m.H-fh/2,m.H/2));
+ const k=(1-1/s)/(1-1/p.z),w=V/s;return{x:m.W/2+(cx-m.W/2)*k-w/2,y:m.H/2+(cy-m.H/2)*k-w/A/2,w}}
+// suddig, mörk kopia av bilden som fyller kanterna när bilden inte täcker hela skärmen (stående foton)
+function blurOf(m){if(!m.bg){const w=40,h=Math.max(1,Math.round(w*m.H/m.W));m.bg=el('canvas',{width:w,height:h})}
+ if(!m.bgOk||m.e.tagName=='VIDEO'){try{m.bg.getContext('2d').drawImage(m.e,0,0,m.bg.width,m.bg.height);m.bgOk=1}catch(e){}}return m.bg}
+function paint(c,p,m,s){const d=Math.min(devicePixelRatio||1,2),w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);if(!w||!h)return;if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+ const g=c.getContext('2d'),v=view(p,m,w/h,s),q=w/v.w;g.fillStyle='#000';g.fillRect(0,0,w,h);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ // rita bara den synliga delen, så att stora foton går mjukt
+ const x0=Math.max(0,v.x),y0=Math.max(0,v.y),x1=Math.min(m.W,v.x+v.w),y1=Math.min(m.H,v.y+h/q);
+ if(v.x<-.5||v.y<-.5||v.x+v.w>m.W+.5||v.y+h/q>m.H+.5){const b=blurOf(m),k=Math.max(w/m.W,h/m.H)*1.15;g.globalAlpha=.4;g.drawImage(b,(w-m.W*k)/2,(h-m.H*k)/2,m.W*k,m.H*k);g.globalAlpha=1;
+}
+ if(x1>x0&&y1>y0)g.drawImage(m.e,x0,y0,x1-x0,y1-y0,(x0-v.x)*q,(y0-v.y)*q,(x1-x0)*q,(y1-y0)*q)}
+// ---- förberedelser ----
+async function add(files){put('msg','Läser in …');let bad=[];
+ for(const f of files){const p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),blob:f,video:f.type.startsWith('video')||/\.(mov|mp4|webm)$/i.test(f.name),answer:'',month:'',bq:'',ba:'',fx:.5,fy:.5,z:14};
+  try{await media(p);pics.push(p);if(!await dbDo('readwrite',s=>s.put(f,p.id)))warned=1}catch(e){bad.push(f.name)}}
+ await saveMeta();list();
+ put('msg',bad.length?'Kunde inte öppna '+bad.join(', ')+'. Är det HEIC-bilder? Öppna sidan i Safari eller gör om dem till JPG.':warned?'Bilderna är inlästa, men webbläsaren kan inte spara dem. Ladda inte om sidan.':'')}
+function list(){$('start').disabled=!pics.length;put('start',pics.length?`Starta med ${pics.length} ${pics.length==1?'bild':'bilder'}`:'Starta spelet');
+ $('list').replaceChildren(...pics.map((p,i)=>{
+  const box=el('i'),pick=el('div',{className:'pick'}),cv=el('canvas');let M;
+  const upd=()=>{if(!M)return;paint(cv,p,M,p.z);const v=view(p,M,16/9,p.z);Object.assign(box.style,{left:v.x/M.W*100+'%',top:v.y/M.H*100+'%',width:v.w/M.W*100+'%',height:v.w*9/16/M.H*100+'%'})};
+  media(p).then(m=>{M=m;pick.append(p.video?Object.assign(el('video',{muted:true,playsInline:true,preload:'auto'}),{src:p.url}):el('img',{src:p.url,alt:''}),box);requestAnimationFrame(upd)}).catch(()=>pick.append('Kan inte visas'));
+  pick.onclick=e=>{const b=pick.getBoundingClientRect();p.fx=clamp((e.clientX-b.left)/b.width,0,1);p.fy=clamp((e.clientY-b.top)/b.height,0,1);upd();saveMeta()};
+  const ans=el('input',{id:'a'+p.id,value:p.answer,placeholder:'t.ex. Midsommar i Skåne',oninput(){p.answer=this.value;card.classList.toggle('need',!this.value.trim());saveMeta()}});
+  const bq=el('input',{id:'q'+p.id,value:p.bq||'',placeholder:'Ingen bonusfråga',oninput(){p.bq=this.value;saveMeta()}});
+  const ba=el('input',{id:'b'+p.id,value:p.ba||'',placeholder:'Svar på bonusfrågan',oninput(){p.ba=this.value;saveMeta()}});
+  const qs=el('div',{className:'qs'},...['Vilken månad?','Var är vi?','Vem tog bilden?'].map(t=>el('button',{type:'button',className:'alt',textContent:t,onclick(){bq.value=p.bq=t;saveMeta();ba.focus()}})));
+  const zoom=el('input',{type:'range',id:'z'+p.id,min:4,max:40,step:1,value:p.z,oninput(){p.z=+this.value;upd();saveMeta()}});
+  const mv=d=>()=>{const j=i+d;[pics[i],pics[j]]=[pics[j],pics[i]];saveMeta();list()};
+  const card=el('article',{className:'card'+(p.answer.trim()?'':' need')},el('figure',{title:'Klicka där kameran ska börja'},pick),el('figure',{},cv),
+   el('div',{className:'f'},el('label',{},'Rätt svar',ans),el('label',{},'Bonusfråga, 2 poäng',bq,qs),el('label',{'aria-label':'Svar på bonusfrågan'},ba),el('label',{},'Hur nära',zoom),
+    el('div',{className:'row'},el('button',{className:'alt',textContent:'Upp',disabled:!i,onclick:mv(-1)}),el('button',{className:'alt',textContent:'Ner',disabled:i==pics.length-1,onclick:mv(1)}),
+     el('button',{className:'alt',textContent:'Ta bort',onclick(){URL.revokeObjectURL(p.url);pics.splice(i,1);dbDo('readwrite',s=>s.delete(p.id));saveMeta();list()}}))));
+  return card}))}
+const pizza=`<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1600" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#7a4526"/>${Array.from({length:8},(_,i)=>`<rect y="${i*100}" width="1200" height="5" fill="#5e331b"/>`).join('')}<circle cx="600" cy="400" r="350" fill="#fff6ee"/><circle cx="600" cy="400" r="310" fill="#d9964a"/><circle cx="600" cy="400" r="274" fill="#d8452e"/><circle cx="600" cy="400" r="262" fill="#ffc94f"/>${Array.from({length:26},(_,i)=>{const a=i*2.4,r=46*Math.sqrt(i+.4);return`<circle cx="${600+r*Math.cos(a)}" cy="${400+r*Math.sin(a)}" r="${i%3?12:34}" fill="${i%3?i%3==1?'#ffe9a8':'#4f8a4e':'#c0392b'}"/>`}).join('')}</svg>`;
+// ---- ljud ----
+let ac;const tone=(f,t=0,d=.2,ty='triangle',v=.18)=>{try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch(e){}};
+const snd={go:()=>{tone(392);tone(523,.12,.3)},down:()=>tone(330,0,.25),stop:()=>{tone(880,0,.12,'square',.08);tone(1175,.1,.25,'square',.08)},bad:()=>{tone(196,0,.25,'sawtooth',.08);tone(147,.2,.45,'sawtooth',.08)},tada:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.7)),end:()=>[523,523,523,659,784,659,784,1047].forEach((f,i)=>tone(f,i*.15,.5))};
+// ---- spelet ----
+let H=[],M=null,mid='',zr=null,last=0,lp=0,seenOut=0;
+const cur=()=>pics[S.r],bonus=p=>!!(p?.bq||'').trim();
+const step=()=>Math.min(4,Math.floor(S.t/S.dur*5+1e-9)),val=()=>10-2*step();
+const push=()=>{H.push(JSON.stringify(S));if(H.length>80)H.shift()};
+const zoomNow=()=>Math.pow(cur().z,1-S.t/S.dur);
+async function loadCur(){const p=cur();if(!p||mid==p.id)return;if(M?.e?.tagName=='VIDEO')M.e.pause();mid=p.id;M=null;try{const m=await media(p);if(mid==p.id){M=m;p.m_=m}if(pics[S.r+1])media(pics[S.r+1]).catch(()=>{})}catch(e){}}
+function reveal(){zr=zoomNow();S.ph='show';S.who=-1;S.bon=[0,0];snd.tada()}
+function next(){
+ if(S.ph=='setup'||S.ph=='end')return;
+ if(S.ph=='answer')return right();
+ push();
+ if(S.ph=='ready'){S.ph='run';snd.go()}
+ else if(S.ph=='run')S.ph='pause';
+ else if(S.ph=='pause')S.ph='run';
+ else if(S.ph=='show'&&bonus(cur()))S.ph='month',snd.go();
+ else{S.score=S.score.map((v,i)=>v+S.bon[i]*2);S.bon=[0,0];if(S.r<pics.length-1){S.r++;S.t=0;S.out=[0,0];S.who=-1;S.ph='ready';zr=null;snd.go()}else{S.ph='end';snd.end();party()}}
+ draw()}
+function team(t){if((S.ph=='run'||S.ph=='pause')&&!S.out[t]){push();S.ph='answer';S.who=t;snd.stop()}else if(S.ph=='month'){push();S.bon[t]^=1;if(S.bon[t])snd.stop()}else return;draw()}
+function right(){if(S.ph!='answer')return;push();S.score[S.who]+=val();reveal();draw()}
+function wrong(){if(S.ph!='answer')return;push();S.out[S.who]=1;S.who=-1;if(S.out[0]&&S.out[1])reveal();else S.ph='run';snd.bad();draw()}
+function show(){if(S.ph!='run'&&S.ph!='pause')return;push();reveal();draw()}
+function undo(){if(!H.length)return;S=JSON.parse(H.pop());if(S.ph=='run')S.ph='pause';zr=S.ph=='show'||S.ph=='month'?1:null;draw()}
+function draw(){const p=S.ph,set=p=='setup';$('setup').hidden=!set;$('play').hidden=set;save();if(set){M=null;mid='';return}
+ loadCur();const q=cur(),end=p=='end';
+ $('stage').dataset.ph=p;
+ $('over').hidden=p!='ready'&&!end;$('cap').hidden=p!='show'&&p!='month';
+ if(p=='ready'){put('ot',S.r+1);put('op',S.r==pics.length-1&&S.r?'Sista bilden':'av '+pics.length)}
+ if(end){const[a,b]=S.score;put('ot',a==b?'Oavgjort':S.names[a>b?0:1]+' vinner');put('op',a==b?'Utslagsfråga: hur många minuter är det kvar till tolvslaget? Kika inte på klockan. Närmast vinner.':'Tack för 2026 och gott nytt år!')}
+ $('fin').replaceChildren(...(end?[0,1].map(t=>el('div',{className:S.score[t]>S.score[1-t]?'w':''},el('b',{className:'num',textContent:S.score[t]}),el('span',{textContent:S.names[t]}))):[]));
+ put('ct',p=='month'?(q.ba||'').trim()||'Svar saknas':q.answer||'Där är hela bilden!');put('cp',p=='month'?'Vilka hade rätt? 2 poäng':bonus(q)?'Bonusfråga, 2 poäng: '+q.bq.trim():'');
+ put('pts',end?'':val());
+ put('num','Bild '+(S.r+1)+' / '+pics.length);
+ [...$('lad').children].forEach((e,i)=>e.className=i<step()?'gone':i==step()?'on':'');
+ $('stopb').hidden=p!='answer';if(p=='answer'){put('sbn',S.names[S.who]);put('sbp','svarar för '+val()+' poäng')}
+  for(const t of[0,1]){const e=$('t'+t),me=S.who==t;e.className='team'+(me?' hot':p=='month'&&S.bon[t]?' ok':S.out[t]&&!end&&p!='month'?' out':'');
+  e.replaceChildren(el('span',{textContent:S.names[t]},el('small',{textContent:me?'Svarar':p=='month'?(S.bon[t]?'Rätt, +2':''):S.out[t]&&!end?'Ute':''})),el('div',{className:'big',textContent:S.score[t]+S.bon[t]*2}))}
+ put('go',{ready:'Börja zooma',run:'Pausa',pause:'Fortsätt',answer:'Rätt',show:bonus(q)?'Visa svaret':S.r<pics.length-1?'Nästa bild':'Visa vinnaren',month:S.r<pics.length-1?'Nästa bild':'Visa vinnaren',end:''}[p]);
+ $('go').hidden=end;$('bad').hidden=p!='answer';$('rev').hidden=p!='run'&&p!='pause';$('undo').disabled=!H.length;
+ sendState();
+ put('help',{ready:'Mellanslag: börja.',run:'1 och 2: laget ropar stopp. Mellanslag: pausa. Enter: avslöja.',pause:'1 och 2: laget ropar stopp. Mellanslag: fortsätt. Enter: avslöja.',answer:'R: rätt. F: fel.',show:'Mellanslag: vidare. Backsteg: ångra.',month:'1 och 2: rätt månad. Mellanslag: vidare.',end:''}[p]);
+ if(!end)stop=1}
+function frame(t){requestAnimationFrame(frame);const dt=Math.min(.1,(t-last)/1000);last=t;if(!S||S.ph=='setup'||!M||!cur())return;
+ vid();
+ if(S.ph=='run'){const a=step();S.t=Math.min(S.dur,S.t+dt);if(step()!=a){snd.down();draw()}else if((lp+=dt)>1){lp=0;save()}}
+ $('bari').style.transform='scaleX('+S.t/S.dur+')';
+ if(zr!=null)zr=Math.max(1,Math.pow(zr,Math.exp(-dt*2.2))-dt*.02);
+ paint($('cv'),cur(),M,zr??zoomNow())}
+let stop=1;
+// filmklipp spelas med ljud när bilden rullar. Webbläsaren kräver ett klick eller en tangent först; går det inte spelas klippet tyst.
+function vid(){const p=cur(),v=M?.e;if(!p?.video||!v||M!==p.m_)return;const on=S.ph=='run'||S.ph=='show'||S.ph=='month';
+ if(on&&v.paused){v.muted=!!v.noSound;v.play().catch(()=>{if(!v.muted){v.noSound=1;v.muted=true;v.play().catch(()=>{})}})}
+ if(!on&&!v.paused)v.pause();
+ // ljudet följer zoomen: nästan tyst i början, full volym när poängen är nere och när bilden avslöjas
+ const want=S.ph=='show'||S.ph=='month'?1:.04+.96*Math.pow(S.t/S.dur,1.3);
+ try{v.volume=clamp(v.volume+(want-v.volume)*(S.ph=='run'?1:.06),0,1)}catch(e){}}
+const unlock=()=>{const v=M?.e;if(v?.tagName=='VIDEO'&&v.noSound){v.noSound=0;v.muted=false}vid()};
+function party(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;stop=0;const c=$('conf'),g=c.getContext('2d');c.width=c.clientWidth;c.height=c.clientHeight;
+ const b=Array.from({length:160},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,a:Math.random()*6,s:.7+Math.random()*.8,k:['#f3efe6','#f3efe6','#ff5a36','#8f8b84'][Math.random()*4|0]})),t0=performance.now();
+ (function f(t){g.clearRect(0,0,c.width,c.height);if(stop||t-t0>16000)return;for(const o of b){o.y+=o.v;o.a+=.06;if(o.y>c.height)o.y=-20;g.save();g.translate(o.x+Math.sin(o.a)*18,o.y);g.rotate(o.a);g.scale(o.s,Math.cos(o.a*1.7)*o.s);g.fillStyle=o.k;g.fillRect(-6,-4,12,8);g.restore()}requestAnimationFrame(f)})(t0)}
+// ---- styrning ----
+$('pickb').onclick=()=>$('file').click();$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';add(f)};
+$('demo').onclick=async()=>{await add([new File([pizza],'pizza.svg',{type:'image/svg+xml'})]);const p=pics.at(-1);p.answer='En pizza';p.fx=.56;p.fy=.46;p.z=18;saveMeta();list()};
+for(const n of['dragover','drop','dragleave'])addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('over',n=='dragover');if(n=='drop'&&S?.ph=='setup'&&e.dataTransfer.files.length)add([...e.dataTransfer.files])});
+$('start').onclick=()=>{const n=fresh();S={...n,ph:'ready'};H=[];zr=null;mid='';seenOut=0;draw()};
+for(const i of[0,1]){$('n'+i).oninput=e=>{S.names[i]=e.target.value.trim()||'Lag '+(i+1);save()};$('t'+i).onclick=()=>team(i)}
+$('dur').onchange=e=>{S.dur=+e.target.value;save()};
+$('go').onclick=next;$('bad').onclick=wrong;$('rev').onclick=show;$('undo').onclick=undo;
+$('quit').onclick=()=>{M?.e.pause?.();S=fresh();draw();list()};
+$('full').onclick=()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p?.catch?.(()=>{})}catch(e){}};
+addEventListener('click',e=>{if(S?.ph!='setup')e.target.closest?.('button')?.blur()});
+addEventListener('keydown',e=>{if(!S||S.ph=='setup'||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.target.tagName=='BUTTON'&&(e.key==' '||e.key=='Enter'))return;
+ const k={' ':next,Enter:()=>S.ph=='run'||S.ph=='pause'?show():next(),'1':()=>team(0),'2':()=>team(1),r:right,f:wrong,Backspace:undo}[e.key.length==1?e.key.toLowerCase():e.key];if(k){e.preventDefault();k();unlock()}});
+addEventListener('pointerup',()=>{if(S&&S.ph!='setup')unlock()});
+// lekledarens knappar tonar bort när musen står still
+let idleT;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),2500)};
+addEventListener('pointermove',wake);wake();
+async function boot(d){S=d?.S;if(!S)try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S?.names?S:fresh();
+ const m=await dbDo('readonly',s=>s.get('meta'));
+ if(Array.isArray(m))for(const p of m){const b=await dbDo('readonly',s=>s.get(p.id));if(b instanceof Blob){const q={...p,blob:b};if(q.month!==''&&q.month!=null&&!bonus(q)){q.bq='Vilken månad togs bilden?';q.ba=MON[q.month];q.month=''}pics.push(q)}}
+ if(!pics[S.r]&&S.ph!='setup')S=fresh();if(S.ph=='run')S.ph='pause';if(S.ph=='show'||S.ph=='month')zr=1;
+ seenOut=S.out[0]+S.out[1];
+ S.names.forEach((n,i)=>$('n'+i).value=n);$('dur').value=S.dur;list();draw();requestAnimationFrame(frame)}
+// ---- mobilknappar utan inloggning: mobilerna kopplar direkt till datorn via PeerJS ----
+// Länken till ett lag är sidans adress + #lag1-<datorns id>. Id:t sparas så att QR-koderna gäller även efter omladdning.
+const PID=(()=>{let id;try{id=localStorage.getItem(KEY+'-peer')}catch(e){}if(!/^zoomaut-[a-z0-9]{8,}$/.test(id||'')){id='zoomaut-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');try{localStorage.setItem(KEY+'-peer',id)}catch(e){}}return id})();
+const BASE=location.href.split('#')[0],link=t=>BASE+'#lag'+(t+1)+'-'+PID;
+let conns=[];
+function sendState(){if(!S)return;const p=S.ph,d={k:'state',ph:p,who:S.who,out:S.out,names:S.names,pts:p=='setup'||p=='end'?0:val()};for(const c of conns)if(c.open)try{c.send(d)}catch(e){}}
+function teams(){for(const t of[0,1]){const v=conns.some(c=>c.open&&c.metadata?.team===t),b=$('ph'+t);b.classList.toggle('on',v);b.querySelector('.pc').textContent=v?'Ansluten':local?'Lägg upp filen på en webbadress först':'Inte ansluten'}}
+const local=location.protocol=='file:';
+function host(){
+ for(const t of[0,1])$('ph'+t).querySelector('.cp').onclick=e=>{navigator.clipboard?.writeText(link(t)).then(()=>{e.target.textContent='Kopierad'},()=>{e.target.textContent=link(t)})};
+ const names=()=>{for(const t of[0,1])$('ph'+t).querySelector('.pn').textContent=S?.names?.[t]||'Lag '+(t+1)};names();$('n0').addEventListener('input',names);$('n1').addEventListener('input',names);teams();
+ if(window.QRCode)for(const t of[0,1])try{new QRCode($('ph'+t).querySelector('.qr'),{text:link(t),width:200,height:200,colorDark:'#0b0b0b',colorLight:'#f3efe6'})}catch(e){}
+ if(!window.Peer)return;
+ const start=()=>{const peer=new Peer(PID,window.ZOOMA_PEER||{});
+  peer.on('connection',c=>{conns.push(c);
+   c.on('open',()=>{teams();sendState()});
+   c.on('data',d=>{const t=d?.t;if(d?.k=='stop'&&(t===0||t===1)&&S&&(S.ph=='run'||S.ph=='pause')&&!S.out[t]){team(t);unlock()}else if(d?.k=='hello')sendState()});
+   const gone=()=>{conns=conns.filter(x=>x!==c);teams()};c.on('close',gone);c.on('error',gone)});
+  peer.on('disconnected',()=>setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500));
+  // efter omladdning kan det gamla id:t vara upptaget en stund: försök igen
+  peer.on('error',e=>{if(e.type=='unavailable-id'||e.type=='network'||e.type=='server-error'||e.type=='socket-error'){try{peer.destroy()}catch(x){}setTimeout(start,3000)}})};
+ start();setInterval(sendState,2000)}
+function buzzer(t,hid){document.title='Stopp';$('setup').hidden=$('play').hidden=true;$('buzz').hidden=false;let st=null,sent=0,conn=null,tried=0;
+ const show=()=>{put('bzn',st?.names?.[t]||'Lag '+(t+1));let txt='',on=false,me=false;const p=st?.ph;
+  if(!window.Peer)txt='Kunde inte ladda. Kolla internet och ladda om.';
+  else if(!conn?.open)txt=tried>2?'Hittar inte datorn. Är spelet öppet där?':'Ansluter …';
+  else if(!st||p=='setup')txt='Väntar på att spelet startar';
+  else if(p=='answer'){me=st.who==t;txt=me?'Ni svarar för '+st.pts+' poäng':'Andra laget svarar'}
+  else if(p=='run'||p=='pause'){if(st.out?.[t])txt='Ni är ute den här bilden';else{on=true;txt=st.pts+' poäng'}}
+  else if(p=='end')txt='Spelet är slut';else txt='Vänta på nästa bild';
+  if(!on)sent=0;$('bzb').disabled=!on||sent;$('buzz').className=me?'me':'';put('bzs',sent&&on?'Skickat …':txt)};
+ $('bzb').addEventListener('pointerdown',e=>{e.preventDefault();if($('bzb').disabled||!conn?.open)return;sent=1;try{conn.send({k:'stop',t})}catch(x){}navigator.vibrate?.(80);show();setTimeout(()=>{sent=0;show()},2500)});
+ show();if(!window.Peer)return;
+ let peer=null;
+ const dial=()=>{tried++;show();try{conn?.close()}catch(e){}
+  if(!peer||peer.destroyed){peer=new Peer(window.ZOOMA_PEER||{});peer.on('open',dial2);peer.on('error',e=>{if(e.type=='peer-unavailable'||e.type=='network'||e.type=='server-error'||e.type=='socket-error')setTimeout(dial,2500)});peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
+  else dial2()};
+ const dial2=()=>{const c=peer.connect(hid,{metadata:{team:t},reliable:true});conn=c;
+  const to=setTimeout(()=>{if(!c.open)dial()},8000);
+  c.on('open',()=>{clearTimeout(to);tried=0;show();c.send({k:'hello'})});
+  c.on('data',d=>{if(d?.k=='state'){st=d;show()}});
+  c.on('close',()=>{if(conn===c){st=null;show();setTimeout(dial,1500)}})};
+ dial();
+ // mobilen somnar och vaknar: anslut igen om kopplingen dog
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!conn?.open)dial()})}
+const BZ=/^#lag([12])-(zoomaut-[a-z0-9]+)$/.exec(location.hash);
+if(BZ)buzzer(+BZ[1]-1,BZ[2]);
+else{boot();host()}
+}
+</script></body></html>
