@@ -288,34 +288,45 @@ async function boot(d){S=d?.S;if(!S)try{S=JSON.parse(localStorage.getItem(KEY))}
 const PID=(()=>{let id;try{id=localStorage.getItem(KEY+'-peer')}catch(e){}if(!/^zoomaut-[a-z0-9]{8,}$/.test(id||'')){id='zoomaut-'+Math.random().toString(36).slice(2,12).padEnd(10,'0');try{localStorage.setItem(KEY+'-peer',id)}catch(e){}}return id})();
 const BASE=location.href.split('#')[0],link=t=>BASE+'#lag'+(t+1)+'-'+PID;
 let conns=[];
-function sendState(){if(!S)return;const p=S.ph,d={k:'state',ph:p,who:S.who,out:S.out,names:S.names,pts:p=='setup'||p=='end'?0:val()};for(const c of conns)if(c.open)try{c.send(d)}catch(e){}}
-function teams(){for(const t of[0,1]){const v=conns.some(c=>c.open&&c.metadata?.team===t),b=$('ph'+t);b.classList.toggle('on',v);b.querySelector('.pc').textContent=v?'Ansluten':local?'Lägg upp filen på en webbadress först':'Inte ansluten'}}
+// Reserv som går över vanlig https (ntfy.sh), för nät och jobbdatorer som stoppar direktkopplingar
+const NT=window.ZOOMA_NTFY||'https://ntfy.sh/';let lastSig='',ntT=0;const seen=[0,0];
+const post=(topic,d)=>fetch(NT+topic,{method:'POST',body:JSON.stringify(d)});
+function sendState(){if(!S)return;const p=S.ph,d={k:'state',ph:p,who:S.who,out:S.out,names:S.names,pts:p=='setup'||p=='end'?0:val()};for(const c of conns)if(c.open)try{c.send(d)}catch(e){}
+ const sig=JSON.stringify([p,S.who,S.out,S.names,S.r]);if(sig!==lastSig){lastSig=sig;clearTimeout(ntT);ntT=setTimeout(()=>post(PID+'-s',d).catch(()=>{lastSig=''}),p=='setup'?1500:120)}}
+function teams(){for(const t of[0,1]){const v=seen[t]||conns.some(c=>c.open&&c.metadata?.team===t),b=$('ph'+t);b.classList.toggle('on',v);b.querySelector('.pc').textContent=v?'Ansluten':local?'Lägg upp filen på en webbadress först':'Inte ansluten'}}
 const local=location.protocol=='file:';
 function host(){
  for(const t of[0,1])$('ph'+t).querySelector('.cp').onclick=e=>{navigator.clipboard?.writeText(link(t)).then(()=>{e.target.textContent='Kopierad'},()=>{e.target.textContent=link(t)})};
  const names=()=>{for(const t of[0,1])$('ph'+t).querySelector('.pn').textContent=S?.names?.[t]||'Lag '+(t+1)};names();$('n0').addEventListener('input',names);$('n1').addEventListener('input',names);teams();
  if(window.QRCode)for(const t of[0,1])try{new QRCode($('ph'+t).querySelector('.qr'),{text:link(t),width:200,height:200,colorDark:'#0b0b0b',colorLight:'#f3efe6'})}catch(e){}
+ ntfyHost();
  if(!window.Peer)return;
  const start=()=>{const peer=new Peer(PID,window.ZOOMA_PEER||{});
   peer.on('connection',c=>{conns.push(c);
    c.on('open',()=>{teams();sendState()});
-   c.on('data',d=>{const t=d?.t;if(d?.k=='stop'&&(t===0||t===1)&&S&&(S.ph=='run'||S.ph=='pause')&&!S.out[t]){team(t);unlock()}else if(d?.k=='hello')sendState()});
+   c.on('data',d=>{if(d?.k=='hello')sendState();else onStop(d)});
    const gone=()=>{conns=conns.filter(x=>x!==c);teams()};c.on('close',gone);c.on('error',gone)});
   peer.on('disconnected',()=>setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500));
   // efter omladdning kan det gamla id:t vara upptaget en stund: försök igen
   peer.on('error',e=>{if(e.type=='unavailable-id'||e.type=='network'||e.type=='server-error'||e.type=='socket-error'){try{peer.destroy()}catch(x){}setTimeout(start,3000)}})};
  start();setInterval(sendState,2000)}
-function buzzer(t,hid){document.title='Stopp';$('setup').hidden=$('play').hidden=true;$('buzz').hidden=false;let st=null,sent=0,conn=null,tried=0;
+const onStop=d=>{const t=d?.t;if(d?.k=='stop'&&(t===0||t===1)&&S&&(S.ph=='run'||S.ph=='pause')&&!S.out[t]){team(t);unlock()}};
+function ntfyHost(){try{const es=new EventSource(NT+PID+'-x/sse');es.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(x){return}if(o?.event&&o.event!='message')return;let d;try{d=JSON.parse(o.message)}catch(x){return}
+ if(d?.k=='hi'&&(d.t===0||d.t===1)){seen[d.t]=1;teams();lastSig='';sendState()}else onStop(d)}}catch(e){}}
+function buzzer(t,hid){document.title='Stopp';$('setup').hidden=$('play').hidden=true;$('buzz').hidden=false;let st=null,sent=0,conn=null,tried=0,viaN=0;const NT=window.ZOOMA_NTFY||'https://ntfy.sh/';
  const show=()=>{put('bzn',st?.names?.[t]||'Lag '+(t+1));let txt='',on=false,me=false;const p=st?.ph;
-  if(!window.Peer)txt='Kunde inte ladda. Kolla internet och ladda om.';
-  else if(!conn?.open)txt=tried>2?'Hittar inte datorn. Är spelet öppet där?':'Ansluter …';
+  const linked=conn?.open||viaN;
+  if(!linked)txt=tried>2?'Hittar inte datorn. Är spelet öppet där?':'Ansluter …';
   else if(!st||p=='setup')txt='Väntar på att spelet startar';
   else if(p=='answer'){me=st.who==t;txt=me?'Ni svarar för '+st.pts+' poäng':'Andra laget svarar'}
-  else if(p=='run'||p=='pause'){if(st.out?.[t])txt='Ni är ute den här bilden';else{on=true;txt=st.pts+' poäng'}}
+  else if(p=='run'||p=='pause'){if(st.out?.[t])txt='Ni är ute den här bilden';else{on=true;txt=conn?.open?st.pts+' poäng':'Tryck när ni vet'}}
   else if(p=='end')txt='Spelet är slut';else txt='Vänta på nästa bild';
   if(!on)sent=0;$('bzb').disabled=!on||sent;$('buzz').className=me?'me':'';put('bzs',sent&&on?'Skickat …':txt)};
- $('bzb').addEventListener('pointerdown',e=>{e.preventDefault();if($('bzb').disabled||!conn?.open)return;sent=1;try{conn.send({k:'stop',t})}catch(x){}navigator.vibrate?.(80);show();setTimeout(()=>{sent=0;show()},2500)});
- show();if(!window.Peer)return;
+ $('bzb').addEventListener('pointerdown',e=>{e.preventDefault();if($('bzb').disabled)return;sent=1;if(conn?.open)try{conn.send({k:'stop',t})}catch(x){}fetch(NT+hid+'-x',{method:'POST',body:JSON.stringify({k:'stop',t})}).catch(()=>{});navigator.vibrate?.(80);show();setTimeout(()=>{sent=0;show()},2500)});
+ show();
+ try{const es=new EventSource(NT+hid+'-s/sse?since=latest');es.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(x){return}if(o?.event&&o.event!='message')return;try{const d=JSON.parse(o.message);if(d?.k=='state'){st=d;viaN=1;show()}}catch(x){}};
+  es.onopen=()=>fetch(NT+hid+'-x',{method:'POST',body:JSON.stringify({k:'hi',t})}).catch(()=>{})}catch(e){}
+ if(!window.Peer)return;
  let peer=null;
  const dial=()=>{tried++;show();try{conn?.close()}catch(e){}
   if(!peer||peer.destroyed){peer=new Peer(window.ZOOMA_PEER||{});peer.on('open',dial2);peer.on('error',e=>{if(e.type=='peer-unavailable'||e.type=='network'||e.type=='server-error'||e.type=='socket-error')setTimeout(dial,2500)});peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}})}
@@ -324,7 +335,7 @@ function buzzer(t,hid){document.title='Stopp';$('setup').hidden=$('play').hidden
   const to=setTimeout(()=>{if(!c.open)dial()},8000);
   c.on('open',()=>{clearTimeout(to);tried=0;show();c.send({k:'hello'})});
   c.on('data',d=>{if(d?.k=='state'){st=d;show()}});
-  c.on('close',()=>{if(conn===c){st=null;show();setTimeout(dial,1500)}})};
+  c.on('close',()=>{if(conn===c){if(!viaN)st=null;show();setTimeout(dial,1500)}})};
  dial();
  // mobilen somnar och vaknar: anslut igen om kopplingen dog
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!conn?.open)dial()})}
